@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 534" width="800" height="534">
+  <rect width="800" height="534" fill="#0b6b4b"/>
+  <circle cx="650" cy="110" r="190" fill="#12865f" opacity="0.6"/>
+  <circle cx="120" cy="470" r="170" fill="#0a5a3f" opacity="0.8"/>
+  <path d="M430 120 L330 290 H395 L370 410 L490 235 H420 Z" fill="#ffd23f"/>
+  <path d="M595 300 C560 340 560 385 595 410 C630 385 630 340 595 300 Z" fill="#7fe0b4"/>
+  <text x="400" y="480" font-family="DejaVu Sans, Arial, sans-serif" font-size="64" font-weight="bold" fill="#ffffff" text-anchor="middle">OVO Energy</text>
+  <text x="400" y="515" font-family="DejaVu Sans, Arial, sans-serif" font-size="22" fill="#bff0d9" text-anchor="middle">Electricity &amp; gas usage for Gladys</text>
+</svg>

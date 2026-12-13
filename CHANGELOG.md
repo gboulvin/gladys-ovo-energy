@@ -12,6 +12,13 @@ the notes of the version's GitHub Release.
 
 ### Added
 
-- First version of the OVO Energy integration, created from the Gladys JavaScript template.
+- OVO Energy cloud client (login, account, daily usage) and two devices, OVO electricity and OVO gas, with the last daily consumption (kWh) and cost (£).
+- `new_usage_data` scene trigger, `refresh_usage` scene action and `usage_summary` dashboard widget.
+- `test_connection` configuration action; manifest texts in English, French, German and Spanish; UK only (`countries: GB`), cloud transport.
+- Cover image drawn for the integration.
+
+### Removed
+
+- The template's demo devices, weather driver, scene trigger, action and widget.
 
 [Unreleased]: https://github.com/gboulvin/gladys-ovo-energy/commits/main
