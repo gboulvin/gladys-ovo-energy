@@ -3,177 +3,303 @@
   "type": "device",
   "name": "OVO Energy",
   "description": {
-    "en": "OVO Energy supplier: electricity and gas consumption and costs",
-    "fr": "Intégration OVO Energy pour Gladys Assistant.",
-    "de": "OVO Energy-Integration für Gladys Assistant.",
-    "es": "Integración de OVO Energy para Gladys Assistant."
+    "en": "OVO Energy (UK): daily electricity and gas consumption and costs",
+    "fr": "OVO Energy (UK) : consommation et coûts quotidiens d'électricité et de gaz",
+    "de": "OVO Energy (UK): täglicher Strom- und Gasverbrauch samt Kosten",
+    "es": "OVO Energy (UK): consumo y costes diarios de electricidad y gas"
   },
   "version": "1.0.0",
   "docker_image": "ghcr.io/gboulvin/gladys-ovo-energy:1.0.0",
-  "gladys_version": ">=5.1.0",
+  "gladys_version": ">=5.3.0",
   "cover_image": "https://raw.githubusercontent.com/gboulvin/gladys-ovo-energy/main/cover.png",
   "categories": ["energy"],
-  "transports": ["local", "cloud"],
+  "transports": ["cloud"],
   "config_schema": [
     {
       "key": "intro",
       "type": "section",
-      "label": { "en": "Getting started", "fr": "Pour commencer" },
+      "label": {
+        "en": "Getting started",
+        "fr": "Pour commencer",
+        "de": "Erste Schritte",
+        "es": "Primeros pasos"
+      },
       "description": {
-        "en": "The demo weather station reads real data from the free Open-Meteo API: pick the coordinates to observe. No account, no API key.",
-        "fr": "La station météo de démonstration lit de vraies données via l'API gratuite Open-Meteo : choisissez les coordonnées à observer. Pas de compte, pas de clé d'API."
+        "en": "Sign in with your OVO Energy account (the one of my.ovoenergy.com). Figures are daily and arrive a day or two late.",
+        "fr": "Connectez-vous avec votre compte OVO Energy (celui de my.ovoenergy.com). Les chiffres sont quotidiens et arrivent avec un ou deux jours de retard.",
+        "de": "Melden Sie sich mit Ihrem OVO-Energy-Konto an (my.ovoenergy.com). Die Werte sind täglich und kommen ein bis zwei Tage verspätet.",
+        "es": "Inicia sesión con tu cuenta de OVO Energy (la de my.ovoenergy.com). Las cifras son diarias y llegan con uno o dos días de retraso."
       },
       "links": [
         {
-          "url": "https://open-meteo.com/en/docs",
-          "label": { "en": "Open-Meteo documentation", "fr": "Documentation Open-Meteo" }
+          "url": "https://my.ovoenergy.com",
+          "label": {
+            "en": "OVO Energy account",
+            "fr": "Compte OVO Energy",
+            "de": "OVO-Energy-Konto",
+            "es": "Cuenta OVO Energy"
+          }
         }
       ]
     },
     {
-      "key": "latitude",
-      "type": "number",
-      "label": { "en": "Latitude", "fr": "Latitude" },
-      "description": {
-        "en": "Latitude used for the demo weather sensor.",
-        "fr": "Latitude utilisée par le capteur météo de démonstration."
+      "key": "username",
+      "type": "text",
+      "label": {
+        "en": "Username (email)",
+        "fr": "Identifiant (e-mail)",
+        "de": "Benutzername (E-Mail)",
+        "es": "Usuario (correo)"
       },
-      "placeholder": { "en": "e.g. 48.8566", "fr": "ex. 48.8566" },
-      "required": true,
-      "default": 48.8566,
-      "min": -90,
-      "max": 90
+      "placeholder": {
+        "en": "e.g. name@example.com",
+        "fr": "ex. nom@exemple.com",
+        "de": "z. B. name@beispiel.de",
+        "es": "p. ej. nombre@ejemplo.com"
+      },
+      "required": true
     },
     {
-      "key": "longitude",
-      "type": "number",
-      "label": { "en": "Longitude", "fr": "Longitude" },
-      "description": {
-        "en": "Longitude used for the demo weather sensor.",
-        "fr": "Longitude utilisée par le capteur météo de démonstration."
+      "key": "password",
+      "type": "secret",
+      "label": {
+        "en": "Password",
+        "fr": "Mot de passe",
+        "de": "Passwort",
+        "es": "Contraseña"
       },
-      "placeholder": { "en": "e.g. 2.3522", "fr": "ex. 2.3522" },
-      "required": true,
-      "default": 2.3522,
-      "min": -180,
-      "max": 180
+      "required": true
     },
     {
-      "key": "unit",
-      "type": "select",
-      "label": { "en": "Temperature unit", "fr": "Unité de température" },
+      "key": "account_id",
+      "type": "text",
+      "label": {
+        "en": "Account number (optional)",
+        "fr": "Numéro de compte (facultatif)",
+        "de": "Kontonummer (optional)",
+        "es": "Número de cuenta (opcional)"
+      },
+      "description": {
+        "en": "Leave empty to use the first account of your login.",
+        "fr": "Laissez vide pour utiliser le premier compte de votre connexion.",
+        "de": "Leer lassen, um das erste Konto Ihres Logins zu verwenden.",
+        "es": "Déjalo vacío para usar la primera cuenta de tu acceso."
+      },
       "required": false,
-      "default": "celsius",
-      "options": [
-        { "value": "celsius", "label": { "en": "Celsius", "fr": "Celsius" } },
-        { "value": "fahrenheit", "label": { "en": "Fahrenheit", "fr": "Fahrenheit" } }
-      ]
+      "default": ""
     },
     {
       "key": "poll_frequency",
       "type": "number",
-      "label": { "en": "Refresh interval (s)", "fr": "Intervalle de rafraîchissement (s)" },
+      "label": {
+        "en": "Refresh interval (s)",
+        "fr": "Intervalle de rafraîchissement (s)",
+        "de": "Aktualisierungsintervall (s)",
+        "es": "Intervalo de actualización (s)"
+      },
       "description": {
-        "en": "How often sensors are polled, in seconds (one minute minimum).",
-        "fr": "Fréquence d'interrogation des capteurs, en secondes (une minute minimum)."
+        "en": "How often OVO is read, in seconds (figures are daily, 30 minutes is plenty).",
+        "fr": "Fréquence de lecture d'OVO, en secondes (les chiffres sont quotidiens, 30 minutes suffisent).",
+        "de": "Wie oft OVO abgefragt wird, in Sekunden (Tageswerte, 30 Minuten genügen).",
+        "es": "Frecuencia de lectura de OVO, en segundos (cifras diarias, 30 minutos bastan)."
       },
       "required": false,
-      "default": 300,
-      "min": 60,
-      "max": 3600
+      "default": 1800,
+      "min": 300,
+      "max": 86400
     }
   ],
   "actions": [
     {
-      "key": "test_weather",
-      "label": { "en": "Test the weather provider", "fr": "Tester le fournisseur météo" },
+      "key": "test_connection",
+      "label": {
+        "en": "Test the connection",
+        "fr": "Tester la connexion",
+        "de": "Verbindung testen",
+        "es": "Probar la conexión"
+      },
       "timeout_seconds": 30
-    },
-    {
-      "key": "identify",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "fields": [
-        {
-          "key": "device",
-          "type": "select",
-          "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
-          "required": true
-        }
-      ]
     }
   ],
   "scene_triggers": [
     {
-      "key": "motion_detected",
-      "label": { "en": "Motion detected", "fr": "Mouvement détecté" },
+      "key": "new_usage_data",
+      "label": {
+        "en": "New usage data",
+        "fr": "Nouvelles données de consommation",
+        "de": "Neue Verbrauchsdaten",
+        "es": "Nuevos datos de consumo"
+      },
       "description": {
-        "en": "A demo motion sensor saw a person or an animal move.",
-        "fr": "Un détecteur de démonstration a vu bouger une personne ou un animal."
+        "en": "OVO published a new daily reading for a fuel.",
+        "fr": "OVO a publié un nouveau relevé quotidien pour une énergie.",
+        "de": "OVO hat einen neuen Tageswert für einen Energieträger veröffentlicht.",
+        "es": "OVO publicó una nueva lectura diaria de una energía."
       },
       "fields": [
         {
-          "key": "device",
-          "type": "select",
-          "source": "devices",
-          "label": { "en": "Sensor", "fr": "Détecteur" }
-        },
-        {
-          "key": "target",
+          "key": "fuel",
           "type": "multi_select",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" },
+          "label": {
+            "en": "Fuel",
+            "fr": "Énergie",
+            "de": "Energieträger",
+            "es": "Energía"
+          },
           "options": [
-            { "value": "person", "label": { "en": "Person", "fr": "Personne" } },
-            { "value": "animal", "label": { "en": "Animal", "fr": "Animal" } }
+            {
+              "value": "electricity",
+              "label": {
+                "en": "Electricity",
+                "fr": "Électricité",
+                "de": "Strom",
+                "es": "Electricidad"
+              }
+            },
+            {
+              "value": "gas",
+              "label": {
+                "en": "Gas",
+                "fr": "Gaz",
+                "de": "Gas",
+                "es": "Gas"
+              }
+            }
           ]
         }
       ],
       "variables": [
         {
-          "key": "target",
+          "key": "fuel",
           "type": "string",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" }
+          "label": {
+            "en": "Fuel",
+            "fr": "Énergie",
+            "de": "Energieträger",
+            "es": "Energía"
+          }
+        },
+        {
+          "key": "consumption",
+          "type": "number",
+          "label": {
+            "en": "Consumption (kWh)",
+            "fr": "Consommation (kWh)",
+            "de": "Verbrauch (kWh)",
+            "es": "Consumo (kWh)"
+          }
+        },
+        {
+          "key": "cost",
+          "type": "number",
+          "label": {
+            "en": "Cost (£)",
+            "fr": "Coût (£)",
+            "de": "Kosten (£)",
+            "es": "Coste (£)"
+          }
+        },
+        {
+          "key": "date",
+          "type": "string",
+          "label": {
+            "en": "Reading date",
+            "fr": "Date du relevé",
+            "de": "Datum der Ablesung",
+            "es": "Fecha de lectura"
+          }
         }
       ]
     }
   ],
   "scene_actions": [
     {
-      "key": "identify_device",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "description": {
-        "en": "Make a device signal itself (the demo light blinks).",
-        "fr": "Fait se signaler un appareil (la lampe de démonstration clignote)."
+      "key": "refresh_usage",
+      "label": {
+        "en": "Refresh OVO usage",
+        "fr": "Rafraîchir la consommation OVO",
+        "de": "OVO-Verbrauch aktualisieren",
+        "es": "Actualizar consumo OVO"
       },
-      "timeout_seconds": 15,
-      "fields": [
-        {
-          "key": "device",
-          "type": "select",
-          "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
-          "required": true
-        }
-      ],
+      "description": {
+        "en": "Read the latest daily figures from OVO Energy now.",
+        "fr": "Lit maintenant les derniers chiffres quotidiens d'OVO Energy.",
+        "de": "Liest jetzt die neuesten Tageswerte von OVO Energy.",
+        "es": "Lee ahora las últimas cifras diarias de OVO Energy."
+      },
+      "timeout_seconds": 60,
       "outputs": [
         {
-          "key": "signalled",
+          "key": "electricity_kwh",
+          "type": "number",
+          "label": {
+            "en": "Electricity (kWh)",
+            "fr": "Électricité (kWh)",
+            "de": "Strom (kWh)",
+            "es": "Electricidad (kWh)"
+          }
+        },
+        {
+          "key": "electricity_cost",
+          "type": "number",
+          "label": {
+            "en": "Electricity cost (£)",
+            "fr": "Coût électricité (£)",
+            "de": "Stromkosten (£)",
+            "es": "Coste electricidad (£)"
+          }
+        },
+        {
+          "key": "gas_kwh",
+          "type": "number",
+          "label": {
+            "en": "Gas (kWh)",
+            "fr": "Gaz (kWh)",
+            "de": "Gas (kWh)",
+            "es": "Gas (kWh)"
+          }
+        },
+        {
+          "key": "gas_cost",
+          "type": "number",
+          "label": {
+            "en": "Gas cost (£)",
+            "fr": "Coût gaz (£)",
+            "de": "Gaskosten (£)",
+            "es": "Coste gas (£)"
+          }
+        },
+        {
+          "key": "has_data",
           "type": "boolean",
-          "label": { "en": "Device signalled", "fr": "Appareil signalé" }
+          "label": {
+            "en": "Data received",
+            "fr": "Données reçues",
+            "de": "Daten erhalten",
+            "es": "Datos recibidos"
+          }
         }
       ]
     }
   ],
   "widgets": [
     {
-      "key": "demo_status",
-      "label": { "en": "Demo status", "fr": "État de la démo" },
-      "description": {
-        "en": "Live temperature and plug power, plug connection and observed location.",
-        "fr": "Température et puissance en direct, connexion de la prise, position observée."
+      "key": "usage_summary",
+      "label": {
+        "en": "OVO usage",
+        "fr": "Consommation OVO",
+        "de": "OVO-Verbrauch",
+        "es": "Consumo OVO"
       },
-      "icon": "activity",
-      "action_timeout_seconds": 15
+      "description": {
+        "en": "Last daily electricity and gas consumption and cost.",
+        "fr": "Dernière consommation et dernier coût quotidiens d'électricité et de gaz.",
+        "de": "Letzter täglicher Strom- und Gasverbrauch mit Kosten.",
+        "es": "Último consumo y coste diarios de electricidad y gas."
+      },
+      "icon": "zap",
+      "action_timeout_seconds": 60
     }
-  ]
+  ],
+  "countries": ["GB"]
 }

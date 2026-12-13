@@ -1,82 +1,161 @@
 // -----------------------------------------------------------------------------
-// Device registry.
+// Devices: one per fuel (electricity, gas) of the OVO account.
 //
-// Add or remove device types here. Each device lives in its own file and
-// exposes the same shape:
-//   - key                        : short identifier (used in logs)
-//   - deviceExternalId(gladys)   : the device external_id (for dispatch)
-//   - buildDevice(gladys, config): the discovery payload sent to Gladys. Every
-//     feature carries `name`, `min`, `max`, `read_only` and `has_feedback`,
-//     even a text or image one (min: 0, max: 0): see switchDevice.js
-//   - onPoll(gladys, config)      (optional): periodic read, for a device
-//     published with a `poll_frequency` (see createPoller below)
-//   - onSetValue(gladys, {...})   (optional): run a user command
-//   - onGetImage(gladys, {...})   (optional): fresh camera capture, resolved
-//     as an `image/jpg;base64,...` string (cameras only)
-//   - startPush(gladys, config)   (optional): subscribe to a real-time stream
-//   - transport(gladys, config)   (optional): effective transport of the
-//     device, shown as a badge in Gladys. Either a plain string ('local' |
-//     'cloud' | 'unreachable') or an object `{ transport, degraded, message }`
-//     to also flag the "works, but not nominal" state (orange dot + tooltip)
-//   - identify(gladys, {...})     (optional): make the physical device signal
-//     itself (blink...), used by the `identify` manifest action
-//   - actions                     (optional): manifest action handlers, keyed
-//     by the action `key` declared in gladys-assistant-integration.json
-//   - sceneTriggers               (optional): keys of the manifest
-//     `scene_triggers` the device fires with `gladys.publishSceneEvent`
+// The external ids are built from the OVO account id (stable, given by the
+// platform), never from a label: `gladys.externalIds('ovo-electricity', id)`.
+// Both devices are polled by Gladys; the daily figures they publish come from
+// ONE shared request (see fetchUsage in ../ovo.js).
 // -----------------------------------------------------------------------------
 
-import { DEVICE_POLL_FREQUENCIES } from '@gladysassistant/integration-sdk';
-import { weatherStation } from './weatherStation.js';
-import { switchDevice } from './switchDevice.js';
-import { light } from './light.js';
-import { plug } from './plug.js';
-import { motionSensor } from './motionSensor.js';
-import { camera } from './camera.js';
+import {
+  DEVICE_FEATURE_CATEGORIES,
+  DEVICE_FEATURE_TYPES,
+  DEVICE_FEATURE_UNITS,
+  DEVICE_POLL_FREQUENCIES,
+  createLogger,
+} from '@gladysassistant/integration-sdk';
+import { FUELS, currentAccountId, fetchUsage, getAccountId } from '../ovo.js';
 
-export const DEVICE_BLUEPRINTS = [weatherStation, switchDevice, light, plug, motionSensor, camera];
+const logger = createLogger({ name: 'devices' });
 
-// Every scene trigger key the devices fire: each one must be declared in the
-// manifest `scene_triggers` field, or the core answers 404 (see the tests).
-export const SCENE_TRIGGER_KEYS = DEVICE_BLUEPRINTS.flatMap((bp) => bp.sceneTriggers ?? []);
+export const NEW_USAGE_DATA_TRIGGER = 'new_usage_data';
+export const SCENE_TRIGGER_KEYS = [NEW_USAGE_DATA_TRIGGER];
 
-/**
- * Build the discovery payload for Gladys (all devices).
- */
-export function buildDiscoveredDevices(gladys, config) {
-  return DEVICE_BLUEPRINTS.map((bp) => bp.buildDevice(gladys, config));
+const FEATURE = { CONSUMPTION: 'daily-consumption', COST: 'daily-cost' };
+
+const DEVICE_NAMES = { electricity: 'OVO electricity', gas: 'OVO gas' };
+
+const typeOf = (fuel) => `ovo-${fuel}`;
+
+// End of the last reading already seen, per fuel. In memory: after a restart
+// the first read only records it, so no trigger fires for an old figure.
+const lastSeen = new Map();
+
+/** Forget what was seen (config change, tests). */
+export function resetSeen() {
+  lastSeen.clear();
+}
+
+export function buildDevice(gladys, fuel, accountId) {
+  const ids = gladys.externalIds(typeOf(fuel), accountId);
+  return {
+    name: DEVICE_NAMES[fuel],
+    external_id: ids.device,
+    // Gladys polls once a minute at most: the user's own interval is applied
+    // by createPoller below. Both fields: the older cores need both.
+    should_poll: true,
+    poll_frequency: DEVICE_POLL_FREQUENCIES.EVERY_MINUTES,
+    features: [
+      {
+        name: 'Daily consumption',
+        external_id: ids.feature(FEATURE.CONSUMPTION),
+        category: DEVICE_FEATURE_CATEGORIES.ENERGY_SENSOR,
+        type: DEVICE_FEATURE_TYPES.ENERGY_SENSOR.DAILY_CONSUMPTION,
+        unit: DEVICE_FEATURE_UNITS.KILOWATT_HOUR,
+        min: 0,
+        max: 100000,
+        read_only: true,
+        has_feedback: false,
+        keep_history: true,
+      },
+      {
+        name: 'Daily cost',
+        external_id: ids.feature(FEATURE.COST),
+        category: DEVICE_FEATURE_CATEGORIES.ENERGY_SENSOR,
+        type: DEVICE_FEATURE_TYPES.ENERGY_SENSOR.DAILY_CONSUMPTION_COST,
+        unit: DEVICE_FEATURE_UNITS.POUND_STERLING,
+        min: 0,
+        max: 100000,
+        read_only: true,
+        has_feedback: false,
+        keep_history: true,
+      },
+    ],
+  };
+}
+
+/** Feature external ids of a fuel, for the widget tiles. */
+export function featureIds(gladys, fuel) {
+  const ids = gladys.externalIds(typeOf(fuel), currentAccountId());
+  return { consumption: ids.feature(FEATURE.CONSUMPTION), cost: ids.feature(FEATURE.COST) };
+}
+
+/** Discovery payload: signs in to OVO to learn the account id. */
+export async function buildDiscoveredDevices(gladys, config) {
+  const accountId = await getAccountId(config);
+  return FUELS.map((fuel) => buildDevice(gladys, fuel, accountId));
+}
+
+/** The fuel a device belongs to, from its external_id (undefined if none). */
+export function findFuelByDevice(gladys, device) {
+  const accountId = currentAccountId();
+  if (!accountId) {
+    return undefined;
+  }
+  return FUELS.find(
+    (fuel) => gladys.externalIds(typeOf(fuel), accountId).device === device.external_id,
+  );
 }
 
 /**
- * Find the blueprint that owns a given device, from its external_id
- * (used to route onPoll / onSetValue / onGetImage to the right device).
+ * Publish a reading, and fire `new_usage_data` when it is a new one.
+ * It only reflects data read from OVO, never a received scene action's input.
  */
-export function findBlueprintByDevice(gladys, device) {
-  return DEVICE_BLUEPRINTS.find((bp) => bp.deviceExternalId(gladys) === device.external_id);
+export async function publishReading(gladys, fuel, reading) {
+  if (!reading) {
+    return;
+  }
+  const ids = featureIds(gladys, fuel);
+  const states = [{ device_feature_external_id: ids.consumption, state: reading.consumption }];
+  if (reading.cost !== null) {
+    states.push({ device_feature_external_id: ids.cost, state: reading.cost });
+  }
+  await gladys.publishStates(states);
+
+  const marker = reading.end ?? reading.start ?? String(reading.consumption);
+  const previous = lastSeen.get(fuel);
+  lastSeen.set(fuel, marker);
+  if (previous !== undefined && previous !== marker) {
+    await gladys.publishSceneEvent(NEW_USAGE_DATA_TRIGGER, {
+      fuel,
+      consumption: reading.consumption,
+      // null is a valid primitive: a reading without a cost.
+      cost: reading.cost,
+      date: reading.end ?? reading.start ?? null,
+    });
+  }
+}
+
+/** onPoll of one device: publish its fuel from the (cached) shared request. */
+export async function pollFuel(gladys, config, fuel) {
+  logger.info(`Polling ${fuel}...`);
+  const usage = await fetchUsage(config);
+  await publishReading(gladys, fuel, usage[fuel]);
+}
+
+/** Force a fresh read of both fuels and publish them. */
+export async function refreshAll(gladys, config) {
+  const usage = await fetchUsage(config, { force: true });
+  for (const fuel of FUELS) {
+    await publishReading(gladys, fuel, usage[fuel]);
+  }
+  return usage;
 }
 
 // Gladys' poll ticks drift by a few milliseconds: a read due within the next
-// half-minute runs now, so a 300 s interval does not slip to 360 s.
+// half-minute runs now, so a 1800 s interval does not slip to 1860 s.
 const POLL_TOLERANCE_MS = DEVICE_POLL_FREQUENCIES.EVERY_MINUTES / 2;
 
 /**
- * Create the `onPoll` dispatcher: route the poll to the owner blueprint, at
- * the refresh interval the user chose (`poll_frequency` config, in seconds).
- *
- * Gladys polls a device at a fixed pace, read once when the device is
- * created and at most once a minute (DEVICE_POLL_FREQUENCIES). The polled
- * devices declare that minute, and the slower interval of the config is
- * applied here by skipping the polls in between: the user can change it at
- * any time, without re-creating the devices.
- *
- * Resolves `true` when the device was read, `false` when the poll was
- * skipped. A read that throws is retried at the next poll.
+ * Create the `onPoll` dispatcher honoring the user's `poll_frequency` (seconds)
+ * by skipping the minute polls in between. Resolves `true` when the device was
+ * read. A read that throws is retried at the next poll.
  */
 export function createPoller() {
   const lastReads = new Map();
   return async function pollDevice(gladys, device, config) {
-    const blueprint = findBlueprintByDevice(gladys, device);
-    if (!blueprint || typeof blueprint.onPoll !== 'function') {
+    const fuel = findFuelByDevice(gladys, device);
+    if (!fuel) {
       return false;
     }
     const now = Date.now();
@@ -87,67 +166,8 @@ export function createPoller() {
     ) {
       return false;
     }
-    await blueprint.onPoll(gladys, config);
+    await pollFuel(gladys, config, fuel);
     lastReads.set(device.external_id, now);
     return true;
-  };
-}
-
-/**
- * Build the `publishTransports` payload: one entry per blueprint that reports
- * its effective transport (dual-channel devices). Devices with a single,
- * obvious channel simply do not implement `transport()`.
- *
- * A blueprint returns either a plain transport string, or an object
- * `{ transport, degraded, message }` when it needs to flag a degraded state
- * (SDK v0.7+): "it works, but not in the nominal mode" — e.g. local preferred
- * but refused, falling back to cloud. Entries WITHOUT `degraded` clear a
- * previously published degraded state, so nominal blueprints have nothing
- * special to do.
- */
-export function buildTransportEntries(gladys, config) {
-  return DEVICE_BLUEPRINTS.filter((bp) => typeof bp.transport === 'function').map((bp) => {
-    const reported = bp.transport(gladys, config);
-    const entry = typeof reported === 'string' ? { transport: reported } : reported;
-    return { external_id: bp.deviceExternalId(gladys), ...entry };
-  });
-}
-
-/**
- * Make a device signal itself (blink...) so the user can spot it among
- * identical hardware. Resolves `false` when the device has no way to.
- *
- * Written once, reached from three surfaces: the `identify` manifest action
- * (Configuration screen), the `identify_device` scene action (src/scenes.js)
- * and the button of the `demo_status` dashboard widget (src/widgets.js).
- */
-export async function signalDevice(gladys, externalId, config) {
-  const blueprint = findBlueprintByDevice(gladys, { external_id: externalId });
-  if (!blueprint || typeof blueprint.identify !== 'function') {
-    return false;
-  }
-  await blueprint.identify(gladys, { config });
-  return true;
-}
-
-/**
- * Handler of the `identify` manifest action: make the chosen device signal
- * itself, and say so under the button.
- *
- * `externalId` comes from the action's dynamic select (`"source": "devices"`
- * in the manifest): the Configuration screen populates the options with the
- * integration's OWN created devices (label = device name, value =
- * external_id), so the user never copies an identifier by hand.
- */
-export async function identifyDevice(gladys, externalId, config) {
-  if (!(await signalDevice(gladys, externalId, config))) {
-    return {
-      en: 'This device has no way to signal itself.',
-      fr: 'Cet appareil ne peut pas se signaler.',
-    };
-  }
-  return {
-    en: 'Look around: the device is signalling itself.',
-    fr: "Regardez autour de vous : l'appareil se signale.",
   };
 }

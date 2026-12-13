@@ -1,6 +1,6 @@
 # OVO Energy
 
-OVO Energy supplier: electricity and gas consumption and costs
+OVO Energy supplier (UK): daily electricity and gas consumption and costs, read from the OVO cloud.
 
 _Intégration OVO Energy pour Gladys Assistant._
 
