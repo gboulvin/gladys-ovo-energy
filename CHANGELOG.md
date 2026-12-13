@@ -15,6 +15,10 @@ the notes of the version's GitHub Release.
 - OVO Energy cloud client (login, account, daily usage) and two devices, OVO electricity and OVO gas, with the last daily consumption (kWh) and cost (£).
 - `new_usage_data` scene trigger, `refresh_usage` scene action and `usage_summary` dashboard widget.
 - `test_connection` configuration action; manifest texts in English, French, German and Spanish; UK only (`countries: GB`), cloud transport.
+
+### Fixed
+
+- Manifest: the `username` and `account_id` configuration fields use the `string` type (`text` is not a valid `config_schema` type), which the store requires.
 - Cover image drawn for the integration.
 
 ### Removed
