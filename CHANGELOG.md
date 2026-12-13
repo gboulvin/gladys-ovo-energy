@@ -10,6 +10,8 @@ the notes of the version's GitHub Release.
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-13
+
 ### Added
 
 - OVO Energy cloud client (login, account, daily usage) and two devices, OVO electricity and OVO gas, with the last daily consumption (kWh) and cost (£).
@@ -25,4 +27,5 @@ the notes of the version's GitHub Release.
 
 - The template's demo devices, weather driver, scene trigger, action and widget.
 
-[Unreleased]: https://github.com/gboulvin/gladys-ovo-energy/commits/main
+[Unreleased]: https://github.com/gboulvin/gladys-ovo-energy/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/gboulvin/gladys-ovo-energy/releases/tag/v1.1.0

@@ -1,6 +1,6 @@
 {
   "name": "gladys-ovo-energy",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "Gladys Assistant external integration for OVO Energy (UK): daily electricity and gas consumption and costs.",
   "type": "module",
